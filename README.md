@@ -17,3 +17,4 @@ It uses the free Open-Meteo HRRR forecast. No API key. This is a forecast for th
 4. Wait two minutes. Open https://YOURNAME.github.io/queensboro-wind/ on your phone
 
 Do not rename the repository. The page address is built from the repository name, so renaming it changes the address and the old link and any home-screen shortcut stop working. The files themselves need no edits.
+2. Live website: https://queensboro-wind.pages.dev/
