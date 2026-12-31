@@ -2,7 +2,6 @@
   "name": "NYC Bridge Wind",
   "short_name": "Bridge Wind",
   "description": "Headwind or tailwind for biking NYC bridges, both directions.",
-  "start_url": ".",
   "scope": ".",
   "display": "standalone",
   "background_color": "#101410",

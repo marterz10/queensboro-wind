@@ -258,7 +258,7 @@
     <a href="https://www.nyc.gov/html/dot/downloads/pdf/nyc-bike-map-2026.pdf" target="_blank" rel="noopener noreferrer">NYC bike map</a>
   </p>
 
-  <p class="tiny">iPhone: Share, then Add to Home Screen.</p>
+  <p class="tiny">iPhone: pick your bridge first, then Share, Add to Home Screen.</p>
 </main>
 
 <script>
@@ -294,11 +294,14 @@
              toB: x[5], toA: (x[5] + 180) % 360, a: x[6], b: x[7] };
   });
   const PICK_KEY = "queensboro-wind:bridge";
-  let bridge = BRIDGES[0];
-  try {
-    const id = localStorage.getItem(PICK_KEY);
-    bridge = BRIDGES.find(function (x) { return x.id === id; }) || bridge;
-  } catch (e) { /* storage blocked */ }
+  const byId = function (id) { return BRIDGES.find(function (x) { return x.id === id; }); };
+  const params = new URLSearchParams(location.search);
+  let picked = null;
+  try { picked = localStorage.getItem(PICK_KEY); } catch (e) { /* blocked */ }
+  let bridge = byId(params.get("bridge")) || byId(picked) || BRIDGES[0];
+  // The bridge stays in the address, so a bookmark or home-screen icon reopens it.
+  function keepInUrl() { try { history.replaceState(null, "", "?bridge=" + bridge.id); } catch (e) {} }
+  if (!params.has("bridge") && !params.has("check") && byId(picked)) keepInUrl();
 
   function base(br) {
     return "https://api.open-meteo.com/v1/forecast?latitude=" + br.lat + "&longitude=" + br.lon +
@@ -309,6 +312,7 @@
 
   const STORE_KEY = "queensboro-wind:last-good";
   const REFRESH_MS = 10 * 60 * 1000;
+  const MAX_AGE = 2 * 60 * 60 * 1000;   // never show older wind as current
   const TIMEOUT_MS = 9000;
   const MORNING = [6, 7, 8, 9];
   const EVENING = [16, 17, 18, 19];
@@ -681,7 +685,7 @@
     const seq = ++loadSeq;
     lastAttempt = Date.now();
 
-    if (state.phase !== "ok") {
+    if (state.phase !== "ok" || Date.now() - state.fetchedAt > MAX_AGE) {
       state = { phase: "loading", data: null, fetchedAt: null, stale: false };
       render();
     }
@@ -696,7 +700,7 @@
       if (seq !== loadSeq) return;
       const saved = readSaved() ||
         (state.phase === "ok" ? { data: state.data, fetchedAt: state.fetchedAt } : null);
-      if (saved) {
+      if (saved && Date.now() - saved.fetchedAt < MAX_AGE) {
         state = { phase: "ok", data: saved.data, fetchedAt: saved.fetchedAt, stale: true };
       } else {
         state = { phase: "error", data: null, fetchedAt: null, stale: false };
@@ -715,6 +719,7 @@
       (qb ? "The north path is exposed and can feel gustier than this." : "Open decks can feel gustier than this.");
     $("note-path").textContent = qb
       ? "Bikes use the north outer roadway. The south outer roadway is for walking. Check DOT before you ride if there is construction."
+      : bridge.id === "highbridge" ? "High Bridge has set hours (listed as 7 AM to 10 PM). Check before early rides."
       : "Follow posted signs: some paths are shared or ask you to walk your bike. Check for closures before you ride.";
     document.querySelectorAll("a.nws").forEach(function (l) {
       l.href = "https://forecast.weather.gov/MapClick.php?lat=" + bridge.lat + "&lon=" + bridge.lon;
@@ -733,12 +738,31 @@
   pick.addEventListener("change", function () {
     bridge = BRIDGES.find(function (x) { return x.id === pick.value; });
     try { localStorage.setItem(PICK_KEY, bridge.id); } catch (e) { /* ignore */ }
+    keepInUrl();
     showBridge();
     state = { phase: "loading", data: null, fetchedAt: null, stale: false };
     render();
     load();
   });
   showBridge();
+
+  // Open with ?check to see the live feed for every bridge.
+  if (params.has("check")) {
+    const out = node("pre", "", "Checking all bridges…");
+    out.style.whiteSpace = "pre-wrap";
+    document.querySelector("main").replaceChildren(node("h1", "", "Live check"), out);
+    getJson(base({ lat: BRIDGES.map(function (x) { return x.lat; }).join(), lon: BRIDGES.map(function (x) { return x.lon; }).join() }) + "&models=gfs_hrrr")
+      .then(function (all) {
+        out.textContent = BRIDGES.map(function (x, i) {
+          const c = all[i] && all[i].current;
+          return c && isNum(c.wind_speed_10m)
+            ? "OK " + x.name + ": " + Math.round(c.wind_speed_10m) + " mph from " + compass(c.wind_direction_10m) + ", at " + c.time.slice(11)
+            : "FAIL " + x.name;
+        }).join("\n");
+      })
+      .catch(function (e) { out.textContent = "Feed did not load: " + e.message; });
+    return;
+  }
 
   $("retry").addEventListener("click", load);
   document.addEventListener("visibilitychange", function () {
