@@ -2,14 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Queensboro Wind</title>
+<title>Bridge Wind</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#101410">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Headwind or tailwind for biking the Queensboro Bridge, both directions.">
+<meta name="description" content="Headwind or tailwind for biking NYC bridges, both directions.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="QBB Wind">
+<meta name="apple-mobile-web-app-title" content="Bridge Wind">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%23101410'/%3E%3Cpath%20d='M18%2018l20%2014-20%2014'%20fill='none'%20stroke='%23fff'%20stroke-width='6'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Cpath%20d='M34%2018l20%2014-20%2014'%20fill='none'%20stroke='%23fff'%20stroke-opacity='.55'%20stroke-width='6'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -53,7 +53,7 @@
   main { max-width: 560px; margin: 0 auto; }
 
   a { color: var(--fg); text-underline-offset: 3px; }
-  a:focus-visible, button:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
+  a:focus-visible, button:focus-visible, select:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
 
   /* Top line */
   .top {
@@ -64,6 +64,13 @@
     margin: 0 0 12px;
   }
   h1 { margin: 0; font-size: 1.1rem; font-weight: 700; }
+  #bridge {
+    -webkit-appearance: none; appearance: none; max-width: 100%;
+    margin-right: 3px; padding: 5px 30px 5px 12px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--panel-strong) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237dcea0' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 11px center;
+    color: var(--fg); font: inherit; cursor: pointer;
+  }
   .updated { margin-top: 2px; color: var(--muted); font-size: .92rem; }
   .temp { color: var(--muted); font-size: .88rem; white-space: nowrap; }
 
@@ -210,7 +217,7 @@
 <main>
   <header class="top">
     <div>
-      <h1>Queensboro Wind</h1>
+      <h1><select id="bridge" aria-label="Choose bridge"></select> Wind</h1>
       <div class="updated" id="updated">Checking…</div>
     </div>
     <div class="temp" id="temp"></div>
@@ -221,7 +228,7 @@
   <div class="error" id="error" role="alert" hidden>
     <p class="err-title">Forecast didn't load.</p>
     <button type="button" id="retry">Retry</button>
-    <p class="err-link"><a href="https://forecast.weather.gov/MapClick.php?lat=40.7569&amp;lon=-73.9547" target="_blank" rel="noopener noreferrer">NWS forecast</a></p>
+    <p class="err-link"><a class="nws" href="#" target="_blank" rel="noopener noreferrer">NWS forecast</a></p>
   </div>
 
   <div id="cards" aria-live="polite">
@@ -243,12 +250,12 @@
 
   <noscript><p class="note">Forecast needs JavaScript. Open the NWS forecast link below instead.</p></noscript>
 
-  <p class="note">Forecast for the bridge area, not a wind sensor on the path. The north path is exposed and can feel gustier than this.</p>
-  <p class="note">Bikes use the north outer roadway. The south outer roadway is for walking. Check DOT before you ride if there is construction.</p>
+  <p class="note" id="note-wind">Forecast for the bridge area, not a wind sensor on the path. The north path is exposed and can feel gustier than this.</p>
+  <p class="note" id="note-path">Bikes use the north outer roadway. The south outer roadway is for walking. Check DOT before you ride if there is construction.</p>
 
   <p class="links">
-    <a href="https://forecast.weather.gov/MapClick.php?lat=40.7569&amp;lon=-73.9547" target="_blank" rel="noopener noreferrer">NWS forecast</a>
-    <a href="https://www.nyc.gov/html/dot/html/infrastructure/queensboro-bridge.shtml" target="_blank" rel="noopener noreferrer">DOT bridge page</a>
+    <a class="nws" href="#" target="_blank" rel="noopener noreferrer">NWS forecast</a>
+    <a href="https://www.nyc.gov/html/dot/downloads/pdf/nyc-bike-map-2026.pdf" target="_blank" rel="noopener noreferrer">NYC bike map</a>
   </p>
 
   <p class="tiny">iPhone: Share, then Add to Home Screen.</p>
@@ -259,18 +266,46 @@
   "use strict";
 
   /* ---------- Constants ---------- */
-  const LAT = 40.7569;
-  const LON = -73.9547;
-  const TO_QUEENS = 117;        // direction of travel, degrees clockwise from north
-  const TO_MANHATTAN = 297;
+  // area, id, name, lat, lon, heading toward B (degrees), A, B
+  const BRIDGES = [
+    ["East River","queensboro","Queensboro",40.7569,-73.9547,117,"Manhattan","Queens"],
+    ["East River","williamsburg","Williamsburg",40.7135,-73.9722,114,"Manhattan","Brooklyn"],
+    ["East River","manhattan","Manhattan",40.7075,-73.9908,153,"Manhattan","Brooklyn"],
+    ["East River","brooklyn","Brooklyn",40.7061,-73.9969,138,"Manhattan","Brooklyn"],
+    ["East River","roosevelt","Roosevelt Island",40.7641,-73.9458,297,"Queens","Roosevelt Is."],
+    ["East River","wards","Wards Island",40.7867,-73.9375,115,"Manhattan","Wards Is."],
+    ["Newtown Creek","pulaski","Pulaski",40.7394,-73.9528,355,"Brooklyn","Queens"],
+    ["Newtown Creek","greenpoint","Greenpoint Ave",40.7316,-73.9406,50,"Brooklyn","Queens"],
+    ["Newtown Creek","kosciuszko","Kosciuszko",40.7280,-73.9290,42,"Brooklyn","Queens"],
+    ["Harlem River","willis","Willis Ave",40.8036,-73.9315,30,"Manhattan","Bronx"],
+    ["Harlem River","third","Third Ave",40.8077,-73.9325,40,"Manhattan","Bronx"],
+    ["Harlem River","madison","Madison Ave",40.8136,-73.9340,110,"Manhattan","Bronx"],
+    ["Harlem River","145th","145th St",40.8193,-73.9335,118,"Manhattan","Bronx"],
+    ["Harlem River","macombs","Macombs Dam",40.8280,-73.9345,115,"Manhattan","Bronx"],
+    ["Harlem River","highbridge","High Bridge",40.8423,-73.9303,118,"Manhattan","Bronx"],
+    ["Harlem River","washington","Washington",40.8466,-73.9281,110,"Manhattan","Bronx"],
+    ["Harlem River","university","University Heights",40.8625,-73.9146,125,"Manhattan","Bronx"],
+    ["Harlem River","broadway","Broadway",40.8736,-73.9110,30,"Manhattan","Bronx"],
+    ["To New Jersey","gwb","George Washington",40.8517,-73.9527,282,"Manhattan","New Jersey"],
+    ["To New Jersey","goethals","Goethals",40.6355,-74.1950,285,"Staten Is.","New Jersey"],
+    ["To New Jersey","bayonne","Bayonne",40.6420,-74.1420,355,"Staten Is.","New Jersey"]
+  ].map(function (x) {
+    return { area: x[0], id: x[1], name: x[2], lat: x[3], lon: x[4],
+             toB: x[5], toA: (x[5] + 180) % 360, a: x[6], b: x[7] };
+  });
+  const PICK_KEY = "queensboro-wind:bridge";
+  let bridge = BRIDGES[0];
+  try {
+    const id = localStorage.getItem(PICK_KEY);
+    bridge = BRIDGES.find(function (x) { return x.id === id; }) || bridge;
+  } catch (e) { /* storage blocked */ }
 
-  const BASE =
-    "https://api.open-meteo.com/v1/forecast?latitude=" + LAT + "&longitude=" + LON +
-    "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-    "&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
-    "&wind_speed_unit=mph&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=2";
-  const URL_HRRR = BASE + "&models=gfs_hrrr";
-  const URL_PLAIN = BASE;
+  function base(br) {
+    return "https://api.open-meteo.com/v1/forecast?latitude=" + br.lat + "&longitude=" + br.lon +
+      "&current=temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+      "&hourly=temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m" +
+      "&wind_speed_unit=mph&temperature_unit=fahrenheit&timezone=America%2FNew_York&forecast_days=2";
+  }
 
   const STORE_KEY = "queensboro-wind:last-good";
   const REFRESH_MS = 10 * 60 * 1000;
@@ -297,9 +332,10 @@
     return d > 180 ? 360 - d : d;
   }
 
-  function crossSide(fromDeg) {
-    // Axis is 117/297. Perpendiculars: 27° = north side, 207° = south side.
-    return angleDist(fromDeg, 27) <= angleDist(fromDeg, 207) ? "the north" : "the south";
+  function crossSide(fromDeg, travelDeg) {
+    const l = (travelDeg + 270) % 360, rt = (travelDeg + 90) % 360;
+    const side = angleDist(fromDeg, l) <= angleDist(fromDeg, rt) ? l : rt;
+    return "the " + ["north", "east", "south", "west"][Math.round(side / 90) % 4];
   }
 
   function roundSym(x) {
@@ -335,7 +371,7 @@
     if (along >= 3) detail = along + " mph in your face";
     else if (along <= -3) detail = (-along) + " mph at your back";
     else detail = "little push either way";
-    if (cross >= 8) detail += ", cross from " + crossSide(fromDeg);
+    if (cross >= 8) detail += ", cross from " + crossSide(fromDeg, travelDeg);
 
     return {
       label: label, tone: tone, detail: detail,
@@ -345,6 +381,7 @@
   }
 
   function selfTest() {
+    const TO_QUEENS = 117, TO_MANHATTAN = 297;
     const a = judge(20, 20, 297, TO_MANHATTAN);
     const b = judge(20, 20, 117, TO_MANHATTAN);
     const c = judge(20, 20, 27, TO_MANHATTAN);
@@ -353,9 +390,9 @@
     const ok =
       a.label === "Hard headwind" && a.along === 20 && a.cross === 0 &&
       b.label === "Tailwind" && b.along === -20 &&
-      c.label === "Strong crosswind" && c.along === 0 && c.cross === 20 && crossSide(27) === "the north" &&
+      c.label === "Strong crosswind" && c.along === 0 && c.cross === 20 && crossSide(27, 297) === "the north" &&
       d.label === "Tailwind" && e.label === "Hard headwind";
-    if (!ok) console.error("Queensboro Wind: bridge math self-check failed");
+    if (!ok) console.error("Bridge Wind: bridge math self-check failed");
   }
 
   /* ---------- Time helpers (everything shown in ET) ---------- */
@@ -472,6 +509,7 @@
   }
 
   async function fetchForecast() {
+    const URL_PLAIN = base(bridge), URL_HRRR = URL_PLAIN + "&models=gfs_hrrr";
     let data = null;
     try {
       data = await getJson(URL_HRRR);
@@ -496,7 +534,7 @@
 
   function readSaved() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      const raw = localStorage.getItem(STORE_KEY + ":" + bridge.id);
       if (!raw) return null;
       const o = JSON.parse(raw);
       if (o && isNum(o.fetchedAt) && validForecast(o.data)) return o;
@@ -506,7 +544,7 @@
 
   function writeSaved(fetchedAt, data) {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ fetchedAt: fetchedAt, data: data }));
+      localStorage.setItem(STORE_KEY + ":" + bridge.id, JSON.stringify({ fetchedAt: fetchedAt, data: data }));
     } catch (e) { /* storage may be blocked; the page still works */ }
   }
 
@@ -565,8 +603,8 @@
       const rows = node("div", "rows");
       const head = node("div", "row head");
       head.appendChild(node("div", "", ""));
-      head.appendChild(node("div", "", "To Manhattan"));
-      head.appendChild(node("div", "", "To Queens"));
+      head.appendChild(node("div", "", "To " + bridge.a));
+      head.appendChild(node("div", "", "To " + bridge.b));
       rows.appendChild(head);
 
       g.hours.forEach(function (hr) {
@@ -580,8 +618,8 @@
         row.appendChild(timeCell);
 
         if (have) {
-          row.appendChild(dirCell(judge(hz.wind_speed_10m[i], hz.wind_gusts_10m[i], hz.wind_direction_10m[i], TO_MANHATTAN)));
-          row.appendChild(dirCell(judge(hz.wind_speed_10m[i], hz.wind_gusts_10m[i], hz.wind_direction_10m[i], TO_QUEENS)));
+          row.appendChild(dirCell(judge(hz.wind_speed_10m[i], hz.wind_gusts_10m[i], hz.wind_direction_10m[i], bridge.toA)));
+          row.appendChild(dirCell(judge(hz.wind_speed_10m[i], hz.wind_gusts_10m[i], hz.wind_direction_10m[i], bridge.toB)));
         } else {
           row.appendChild(dirCell(null));
           row.appendChild(dirCell(null));
@@ -610,8 +648,8 @@
       $("updated").textContent = upd;
       $("temp").textContent = isNum(c.temperature_2m) ? Math.round(c.temperature_2m) + "°F" : "";
 
-      fillCard("man", judge(c.wind_speed_10m, c.wind_gusts_10m, c.wind_direction_10m, TO_MANHATTAN));
-      fillCard("que", judge(c.wind_speed_10m, c.wind_gusts_10m, c.wind_direction_10m, TO_QUEENS));
+      fillCard("man", judge(c.wind_speed_10m, c.wind_gusts_10m, c.wind_direction_10m, bridge.toA));
+      fillCard("que", judge(c.wind_speed_10m, c.wind_gusts_10m, c.wind_direction_10m, bridge.toB));
       buildHours(state.data, now);
 
       const stale = $("stale");
@@ -636,12 +674,11 @@
   }
 
   /* ---------- Loading ---------- */
-  let inFlight = false;
+  let loadSeq = 0;   // a newer load (bridge switch) makes older replies void
   let lastAttempt = 0;
 
   async function load() {
-    if (inFlight) return;
-    inFlight = true;
+    const seq = ++loadSeq;
     lastAttempt = Date.now();
 
     if (state.phase !== "ok") {
@@ -651,10 +688,12 @@
 
     try {
       const data = await fetchForecast();
+      if (seq !== loadSeq) return;
       const fetchedAt = Date.now();
       state = { phase: "ok", data: data, fetchedAt: fetchedAt, stale: false };
       writeSaved(fetchedAt, data);
     } catch (e) {
+      if (seq !== loadSeq) return;
       const saved = readSaved() ||
         (state.phase === "ok" ? { data: state.data, fetchedAt: state.fetchedAt } : null);
       if (saved) {
@@ -664,9 +703,42 @@
       }
     }
 
-    inFlight = false;
     render();
   }
+
+  function showBridge() {
+    const qb = bridge.id === "queensboro";
+    document.title = bridge.name + " Wind";
+    $("dir-man").textContent = ("To " + bridge.a).toUpperCase();
+    $("dir-que").textContent = ("To " + bridge.b).toUpperCase();
+    $("note-wind").textContent = "Forecast for the bridge area, not a wind sensor on the path. " +
+      (qb ? "The north path is exposed and can feel gustier than this." : "Open decks can feel gustier than this.");
+    $("note-path").textContent = qb
+      ? "Bikes use the north outer roadway. The south outer roadway is for walking. Check DOT before you ride if there is construction."
+      : "Follow posted signs: some paths are shared or ask you to walk your bike. Check for closures before you ride.";
+    document.querySelectorAll("a.nws").forEach(function (l) {
+      l.href = "https://forecast.weather.gov/MapClick.php?lat=" + bridge.lat + "&lon=" + bridge.lon;
+    });
+  }
+
+  const pick = $("bridge");
+  BRIDGES.forEach(function (x) {
+    let g = pick.querySelector('optgroup[label="' + x.area + '"]');
+    if (!g) { g = node("optgroup"); g.label = x.area; pick.appendChild(g); }
+    const o = node("option", "", x.name);
+    o.value = x.id;
+    g.appendChild(o);
+  });
+  pick.value = bridge.id;
+  pick.addEventListener("change", function () {
+    bridge = BRIDGES.find(function (x) { return x.id === pick.value; });
+    try { localStorage.setItem(PICK_KEY, bridge.id); } catch (e) { /* ignore */ }
+    showBridge();
+    state = { phase: "loading", data: null, fetchedAt: null, stale: false };
+    render();
+    load();
+  });
+  showBridge();
 
   $("retry").addEventListener("click", load);
   document.addEventListener("visibilitychange", function () {

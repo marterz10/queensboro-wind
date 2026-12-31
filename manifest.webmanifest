@@ -1,7 +1,7 @@
 {
-  "name": "Queensboro Wind",
-  "short_name": "QBB Wind",
-  "description": "Headwind or tailwind for biking the Queensboro Bridge, both directions.",
+  "name": "NYC Bridge Wind",
+  "short_name": "Bridge Wind",
+  "description": "Headwind or tailwind for biking NYC bridges, both directions.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
